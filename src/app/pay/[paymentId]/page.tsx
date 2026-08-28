@@ -71,7 +71,18 @@ export default function PayPage({ params }: { params: { paymentId: string } }) {
       paymentsApi.getByReference(params.paymentId)
         .then(({ data }) => {
           setPollWarning('');
-          setPayment(data);
+          setPayment((prev) => {
+            if (
+              prev &&
+              prev.status === data.status &&
+              prev.amountUsd === data.amountUsd &&
+              prev.stellarDepositAddress === data.stellarDepositAddress &&
+              prev.stellarMemo === data.stellarMemo
+            ) {
+              return prev;
+            }
+            return data;
+          });
           if (['settled', 'failed', 'expired'].includes(data.status)) clearInterval(interval);
         })
         .catch(() => {
