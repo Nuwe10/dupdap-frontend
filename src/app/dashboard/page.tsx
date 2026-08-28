@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { TrendingUp, CreditCard, Banknote, Clock } from 'lucide-react';
 import { paymentsApi, settlementsApi } from '@/lib/api';
 import { formatUsd, formatDate, PAYMENT_STATUS_COLORS } from '@/lib/utils';
@@ -30,15 +30,22 @@ export default function DashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const statMap = stats.reduce(
-    (acc: Record<string, { count: number; total: number }>, s) => {
-      acc[s.status] = { count: parseInt(s.count), total: parseFloat(s.totalUsd ?? 0) };
-      return acc;
-    },
-    {},
+  const statMap = useMemo(
+    () =>
+      stats.reduce(
+        (acc: Record<string, { count: number; total: number }>, s) => {
+          acc[s.status] = { count: parseInt(s.count), total: parseFloat(s.totalUsd ?? 0) };
+          return acc;
+        },
+        {},
+      ),
+    [stats],
   );
 
-  const totalVolume = stats.reduce((acc, s) => acc + parseFloat(s.totalUsd ?? 0), 0);
+  const totalVolume = useMemo(
+    () => stats.reduce((acc, s) => acc + parseFloat(s.totalUsd ?? 0), 0),
+    [stats],
+  );
   const settledCount = statMap.settled?.count ?? 0;
   const pendingCount = statMap.pending?.count ?? 0;
 
