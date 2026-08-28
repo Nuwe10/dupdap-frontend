@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { Plus, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { QRCodeSVG } from 'qrcode.react';
@@ -12,31 +12,17 @@ import type { Payment, PaymentListResponse } from '@/lib/types';
 
 const PAYMENT_TABLE_COLUMNS = 5;
 
-export default function PaymentsPage() {
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [showCreate, setShowCreate] = useState(false);
-  const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
-  const [form, setForm] = useState({ amountUsd: '', description: '', customerEmail: '', expiryMinutes: '30' });
+type FormState = { amountUsd: string; description: string; customerEmail: string; expiryMinutes: string };
+type CreatePaymentFormProps = {
+  onCreated: (payment: Payment) => void;
+  onClose: () => void;
+};
+
+const CreatePaymentForm = memo(function CreatePaymentForm({ onCreated, onClose }: CreatePaymentFormProps) {
+  const [form, setForm] = useState<FormState>({ amountUsd: '', description: '', customerEmail: '', expiryMinutes: '30' });
   const [creating, setCreating] = useState(false);
-  const [copied, setCopied] = useState(false);
 
-  const load = async (p = 1) => {
-    setLoading(true);
-    try {
-      const { data } = await paymentsApi.list(p, 20);
-      setPayments(data.payments);
-      setTotal(data.total);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { load(page); }, [page]);
-
-  const createPayment = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreating(true);
     try {
@@ -51,11 +37,8 @@ export default function PaymentsPage() {
         customerEmail: form.customerEmail || undefined,
         expiryMinutes: parseInt(form.expiryMinutes, 10),
       });
-      setSelectedPayment(data);
-      setShowCreate(false);
       setForm({ amountUsd: '', description: '', customerEmail: '', expiryMinutes: '30' });
-      setPage(1);
-      load(1);
+      onCreated(data);
       toast.success('Payment created');
     } catch (err) {
       toast.error(getErrorMessage(err) ?? 'Failed to create payment');
@@ -63,6 +46,54 @@ export default function PaymentsPage() {
       setCreating(false);
     }
   };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <fieldset disabled={creating} className="space-y-4">
+        <FormField label="Amount (USD)" type="number" step="0.01" min="0.01" required value={form.amountUsd}
+          onChange={(e) => setForm({ ...form, amountUsd: e.target.value })} />
+        <FormField label="Description (optional)" type="text" required={false} value={form.description}
+          onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        <FormField label="Customer Email (optional)" type="email" required={false} value={form.customerEmail}
+          onChange={(e) => setForm({ ...form, customerEmail: e.target.value })} />
+        <FormField label="Expires in (minutes)" type="number" min="5" max="1440" value={form.expiryMinutes}
+          onChange={(e) => setForm({ ...form, expiryMinutes: e.target.value })} />
+        <button type="submit" disabled={creating} className="btn-primary w-full">
+          {creating ? 'Creating...' : 'Create Payment'}
+        </button>
+      </fieldset>
+    </form>
+  );
+});
+
+export default function PaymentsPage() {
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const load = useCallback(async (p = 1) => {
+    setLoading(true);
+    try {
+      const { data } = await paymentsApi.list(p, 20);
+      setPayments(data.payments);
+      setTotal(data.total);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(page); }, [page, load]);
+
+  const handleCreated = useCallback((payment: Payment) => {
+    setSelectedPayment(payment);
+    setShowCreate(false);
+    setPage(1);
+    load(1);
+  }, [load]);
 
   const copyMemo = async (memo: string) => {
     try {
@@ -93,31 +124,8 @@ export default function PaymentsPage() {
         title="Create Payment"
         testId="create-payment-modal"
       >
-        <form onSubmit={createPayment} className="space-y-4">
-          <fieldset disabled={creating} className="space-y-4">
-            <div>
-              <label className="label">Amount (USD)</label>
-              <input className="input" type="number" step="0.01" min="0.01" required value={form.amountUsd}
-                onChange={(e) => setForm({ ...form, amountUsd: e.target.value })} />
-            </div>
-            <form onSubmit={createPayment} className="space-y-4">
-              <fieldset disabled={creating} className="space-y-4">
-                <FormField label="Amount (USD)" type="number" step="0.01" min="0.01" required value={form.amountUsd}
-                  onChange={(e) => setForm({ ...form, amountUsd: e.target.value })} />
-                <FormField label="Description (optional)" type="text" required={false} value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })} />
-                <FormField label="Customer Email (optional)" type="email" required={false} value={form.customerEmail}
-                  onChange={(e) => setForm({ ...form, customerEmail: e.target.value })} />
-                <FormField label="Expires in (minutes)" type="number" min="5" max="1440" value={form.expiryMinutes}
-                  onChange={(e) => setForm({ ...form, expiryMinutes: e.target.value })} />
-                <button type="submit" disabled={creating} className="btn-primary w-full">
-                  {creating ? 'Creating...' : 'Create Payment'}
-                </button>
-              </fieldset>
-            </form>
-          </div>
-        </div>
-      )}
+        <CreatePaymentForm onCreated={handleCreated} onClose={() => setShowCreate(false)} />
+      </Modal>
 
       {/* QR Modal */}
       <Modal
