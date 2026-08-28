@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import { paymentsApi } from '@/lib/api';
 import { formatUsd } from '@/lib/utils';
@@ -23,14 +23,24 @@ export default function AnalyticsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const pieData = stats.map((s) => ({
-    name: s.status,
-    value: parseInt(s.count),
-    amount: parseFloat(s.totalUsd ?? 0),
-  }));
+  const pieData = useMemo(
+    () =>
+      stats.map((s) => ({
+        name: s.status,
+        value: parseInt(s.count),
+        amount: parseFloat(s.totalUsd ?? 0),
+      })),
+    [stats],
+  );
 
-  const totalVolume = stats.reduce((acc, s) => acc + parseFloat(s.totalUsd ?? 0), 0);
-  const totalCount = stats.reduce((acc, s) => acc + parseInt(s.count), 0);
+  const totalVolume = useMemo(
+    () => stats.reduce((acc, s) => acc + parseFloat(s.totalUsd ?? 0), 0),
+    [stats],
+  );
+  const totalCount = useMemo(
+    () => stats.reduce((acc, s) => acc + parseInt(s.count), 0),
+    [stats],
+  );
 
   return (
     <div className="p-8">
